@@ -1,0 +1,12 @@
+{
+  "autodeskProduct": "Fusion360",
+  "type": "addin",
+  "id": "com.bendcnc.export",
+  "author": "BendCNC",
+  "description": {
+    "": "Exports sheet metal bend data as .bend JSON files for BendCNC press brake software."
+  },
+  "version": "1.3.1",
+  "runOnStartup": false,
+  "supportedOS": "windows|mac"
+}
