@@ -10557,11 +10557,19 @@ def send_to_press(local_path, host, user, port=DEFAULT_PRESS_PORT, remote_dir=DE
 
     if user == PAIRED_PRESS_USER:
         # Upload-only account: the press-side forced command checks name + hash.
+        # `putx` carries the real name (spaces, accents) as base64url; older
+        # presses only know `put` with a restricted charset.
         import re
-        remote_name = re.sub(r"[^A-Za-z0-9._()+-]", "_", remote_name)
-        code, out, err = runner([ssh] + opts + ["-p", str(port), target,
-                                 f"put {remote_name} {digest} {1 if overwrite else 0}"],
+        import base64
+        ow = 1 if overwrite else 0
+        b64 = base64.urlsafe_b64encode(remote_name.encode("utf-8")).decode("ascii").rstrip("=")
+        code, out, err = runner([ssh] + opts + ["-p", str(port), target, f"putx {b64} {digest} {ow}"],
                                 120, local_path)
+        if code == 2 and "DENIED" in err:
+            remote_name = re.sub(r"[^A-Za-z0-9._()+-]", "_", remote_name)
+            code, out, err = runner([ssh] + opts + ["-p", str(port), target,
+                                     f"put {remote_name} {digest} {ow}"],
+                                    120, local_path)
         if code == 4:
             raise Exception(f"'{remote_name}' already exists on the press (overwrite disabled).")
         if code != 0 or "OK" not in out:

@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import sys
@@ -69,7 +70,28 @@ class PairingTests(unittest.TestCase):
         args, stdin_path = calls[-1]
         self.assertEqual(stdin_path, part)
         self.assertIn("StrictHostKeyChecking=yes", args)
-        self.assertTrue(args[-1].startswith("put My_part.bend "))
+        verb, b64 = args[-1].split()[:2]
+        self.assertEqual(verb, "putx")
+        self.assertEqual(base64.urlsafe_b64decode(b64 + "=" * (-len(b64) % 4)).decode(), "My part.bend")
+        self.assertTrue(sent["remotePath"].endswith("/My part.bend"))
+
+    def test_paired_upload_falls_back_to_legacy_put_on_old_press(self):
+        with open(BendCNC.PAIRED_KNOWN_HOSTS, "w") as f:
+            f.write(f"bendcnc-press {HOST_KEY}\n")
+        key = BendCNC.PAIRED_PRESS_KEY
+        open(key, "w").close()
+        part = os.path.join(self.tmp, "My part.bend")
+        with open(part, "wb") as f:
+            f.write(b"{}")
+        calls = []
+
+        def old_press(args, timeout, stdin_path=None):
+            calls.append(args)
+            if args[-1].startswith("putx "):
+                return 2, "", "DENIED: upload-only account\n"
+            return 0, "OK\n", ""
+        sent = BendCNC.send_to_press(part, "bendcnc.local", "bendimport", key_path=key, runner=old_press)
+        self.assertTrue(calls[-1][-1].startswith("put My_part.bend "))
         self.assertTrue(sent["remotePath"].endswith("/My_part.bend"))
 
     def test_paired_user_without_pairing_is_refused(self):
