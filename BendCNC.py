@@ -44,7 +44,7 @@ WORKSPACE_ID = "FusionSolidEnvironment"
 TOOLS_TAB_ID = "ToolsTab"
 SCRIPTS_PANEL_ID = "SolidScriptsAddinsPanel"
 TOPOLOGY_SCHEMA_VERSION = "5.0"
-ADDIN_VERSION = "1.3.0"
+ADDIN_VERSION = "1.3.1"
 # Geometry-contract version validated by the Qt/Java importers; keep at 1.1.0
 # until the importers accept a new value.
 GENERATOR_CONTRACT_VERSION = "1.1.0"

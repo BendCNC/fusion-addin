@@ -25,11 +25,20 @@ foreach ($d in 'tools', 'engine', 'viewer') {
 # Tooling ships only as protected derived catalogs (.bct); the source DXFs stay out of the package.
 foreach ($c in 'tooling.json', 'fingers.json') {
     $plain = Join-Path $planner "viewer\$c"
+    if (-not (Test-Path $plain)) {
+        # Public planner already ships only the protected catalog
+        if (-not (Test-Path "$plain.bct")) { throw "$c(.bct) not found in planner" }
+        continue
+    }
     & py -3.13 -B (Join-Path $unfold 'tools\protect_catalog.py') $plain "$plain.bct"
     if ($LASTEXITCODE -ne 0) { throw "protect_catalog failed for $c" }
     Remove-Item $plain
 }
-Copy-Item (Join-Path $root '..\qt\qml\data\current\materials.json') (Join-Path $planner 'hmi_materials.json')
+# HMI materials: private tree (..\qt) or public BendCNC checkout (..\BendCNC)
+$materials = @('..\qt', '..\BendCNC') | ForEach-Object { Join-Path $root "$_\qml\data\current\materials.json" } |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $materials) { throw 'materials.json not found (expected ..\qt or ..\BendCNC next to the add-in)' }
+Copy-Item $materials (Join-Path $planner 'hmi_materials.json')
 # ENGINE_REVISION + ENGINE_MANIFEST.json over the copied bytes (shown as "Planner: ...").
 & py -3.13 -B $stamp --source $unfold --package $planner
 if ($LASTEXITCODE -ne 0) { throw 'ENGINE_REVISION generation failed' }
