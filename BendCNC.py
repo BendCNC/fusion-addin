@@ -7192,6 +7192,14 @@ def export_bend_data(design, options=None):
         design, sm_component, sm_body, len(component_sheet_metal_bodies) == 1,
         not multiple_sheet_metal_bodies)
     thickness_in = cm_to_inches(thickness_cm)
+    if not bend_radius_cm:
+        # Bends without a per-bend radius (converted corners) use the active rule radius.
+        try:
+            rule = sm_component.activeSheetMetalRule
+            if rule is not None:
+                bend_radius_cm = _coerce_numeric_value(rule.bendRadius)
+        except Exception:
+            pass
     bend_radius_in = cm_to_inches(bend_radius_cm) if bend_radius_cm else thickness_in
 
     # Get material info
