@@ -98,6 +98,35 @@ class PairingTests(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "not paired"):
             BendCNC._ssh_common_options("", user="bendimport")
 
+    def test_auto_pair_requires_exactly_one_press(self):
+        pair = mock.Mock(return_value={"pressHost": "192.168.1.200"})
+        with self.assertRaisesRegex(Exception, "No press"):
+            BendCNC.auto_pair_with_press(discover=lambda: [], pair=pair)
+        with self.assertRaisesRegex(Exception, "2 presses"):
+            BendCNC.auto_pair_with_press(discover=lambda: ["10.0.0.2", "10.0.0.3"], pair=pair)
+        pair.assert_not_called()
+        BendCNC.auto_pair_with_press(label="pc", discover=lambda: ["192.168.1.200"], pair=pair)
+        pair.assert_called_once_with("192.168.1.200", label="pc", auto=True)
+
+    def test_discover_presses_scans_prefix(self):
+        found = BendCNC.discover_presses(prefixes=["10.1.2."], probe=lambda ip: ip == "10.1.2.7")
+        self.assertEqual(found, ["10.1.2.7"])
+
+    def test_link_state_reports_changed_host_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            key, kh = os.path.join(d, "k"), os.path.join(d, "kh")
+            for p in (key, kh):
+                open(p, "w").close()
+            runner = lambda args, t: (255, "", "@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@")
+            with mock.patch.object(BendCNC, "PAIRED_KNOWN_HOSTS", kh), \
+                 mock.patch.object(BendCNC, "_press_reachable", return_value=True):
+                state, text = BendCNC.press_link_state("192.168.1.200", 22, "bendimport", key, runner=runner)
+                self.assertEqual(state, "error")
+                self.assertIn("reinstalled", text)
+                self.assertEqual(BendCNC.press_link_state("192.168.1.200", 22, "", "")[0], "warn")
+            with mock.patch.object(BendCNC, "_press_reachable", return_value=False):
+                self.assertIn("not reachable", BendCNC.press_link_state("h", 22, "bendimport", key)[1])
+
 
 if __name__ == "__main__":
     unittest.main()
