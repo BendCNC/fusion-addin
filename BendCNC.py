@@ -1,15 +1,15 @@
-#  BendCNCExport â€” Fusion 360 Add-in
+#  BendCNCExport — Fusion 360 Add-in
 #  Exports sheet metal bend data as .bend JSON for BendCNC,
 #  to disk and/or directly to the press brake by hostname (OpenSSH scp + remote SHA-256 verification).
 #
 #  Installation:
 #    1. Copy this folder to: %APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns\
-#    2. In Fusion 360: Tools â†’ Add-Ins â†’ BendCNCExport â†’ Run
+#    2. In Fusion 360: Tools → Add-Ins → BendCNCExport → Run
 #    3. A "BendCNC Export" button appears in UTILITIES ? BendCNC
 #
 #  Usage:
 #    1. Open a sheet metal part in Fusion 360
-#    2. Click UTILITIES â†’ BendCNC â†’ BendCNC Export
+#    2. Click UTILITIES → BendCNC → BendCNC Export
 #    3. In the dialog pick body, material and
 #       destination (save, send to press, or both). Press settings persist in
 #       %APPDATA%\BendCNCExport\settings.json.
@@ -1839,7 +1839,7 @@ def _resolve_branch_free_edge(branch_item):
             float(b.get("x_in", 0.0)) - float(a.get("x_in", 0.0)),
             float(b.get("y_in", 0.0)) - float(a.get("y_in", 0.0))
         )
-        # Bug 9 fix: prioritise parallelism â†’ length â†’ distance.
+        # Bug 9 fix: prioritise parallelism → length → distance.
         # The old order (distance, parallelity, length) favoured the
         # farthest edge regardless of geometric quality.
         score = (parallelity, length, distance)
@@ -2269,9 +2269,9 @@ def _annotate_bends_with_preview_sections(bends, preview2d):
         mid_x_in = float(item.get("mid_x_in", (item.get("start_x_in", 0.0) + item.get("end_x_in", 0.0)) / 2.0))
         # Bug 8 fix: dispatch span collection by axis.
         # For Y-axis bends (bend line runs along Y), sample spans at the bend's
-        # Y midpoint â€” producing X-axis spans (start_x_in / end_x_in).
+        # Y midpoint — producing X-axis spans (start_x_in / end_x_in).
         # For X-axis bends (bend line runs along X), sample at the bend's
-        # X midpoint â€” producing Y-axis spans (start_y_in / end_y_in).
+        # X midpoint — producing Y-axis spans (start_y_in / end_y_in).
         if axis == "X":
             spans = _collect_preview2d_spans_at_x(preview2d, mid_x_in)
             item["contourSectionX_in"] = round(mid_x_in, 4)
@@ -7146,7 +7146,7 @@ def export_bend_data(design, options=None):
         sm_body, sm_component, _ = sm_candidates[0]
         selection_source = "single-candidate"
     else:
-        # Multiple sheet metal bodies â€” prefer narrowing to the active selection first.
+        # Multiple sheet metal bodies — prefer narrowing to the active selection first.
         names = [c[2] for c in candidate_pool]
         choices_str = "\n".join(f"  {i+1}. {n}" for i, n in enumerate(names))
         prompt_prefix = ""
@@ -7322,7 +7322,7 @@ def export_bend_data(design, options=None):
         bend_candidates.append((bends, bend_method))
         feature_overrides.extend(bends)
 
-    # Method 1: Flat pattern bend lines (standard API) â€” only if Method 0 found nothing
+    # Method 1: Flat pattern bend lines (standard API) — only if Method 0 found nothing
     line_candidates = _extract_flat_pattern_line_candidates(flat_pattern, flat_body, bb)
     bends, bend_method = _extract_bends_from_flat_pattern(flat_pattern, bend_radius_in, thickness_in, line_candidates)
     if bends:
@@ -7339,7 +7339,7 @@ def export_bend_data(design, options=None):
                     cyl = adsk.core.Cylinder.cast(geom)
                     cyl_faces.append((face, cyl.radius))  # radius in cm
 
-            # Find pairs where |R1 - R2| â‰ˆ thickness (within 20% tolerance)
+            # Find pairs where |R1 - R2| ≈ thickness (within 20% tolerance)
             tolerance_cm = thickness_cm * 0.20
             paired = set()
 
@@ -7406,7 +7406,7 @@ def export_bend_data(design, options=None):
             pass
 
     extract_timer.__exit__(None, None, None)
-    # Allow flat parts (0 bends) â€” just warn the user
+    # Allow flat parts (0 bends) — just warn the user
     if not bend_candidates:
         bends, bend_method = _extract_bends_from_cylindrical_pairs(sm_body, thickness_cm)
         if bends:
@@ -10624,7 +10624,7 @@ _STATUS_COLORS = {"ok": "#2e7d32", "warn": "#b26a00", "error": "#c62828", "info"
 def _status_html(text, kind="info"):
     import html as _html
     color = _STATUS_COLORS.get(kind, _STATUS_COLORS["info"])
-    # Fusion's text box decodes as Latin-1: send non-ASCII (â†’ âœ“ âœ—) as entities.
+    # Fusion's text box decodes as Latin-1: send non-ASCII (→ ✓ ✗) as entities.
     body = _html.escape(text).encode("ascii", "xmlcharrefreplace").decode("ascii")
     return f'<span style="color:{color}">{body}</span>'
 
@@ -10650,20 +10650,20 @@ def press_link_state(host, port, user, key_path, runner=None):
     """
     host = str(host).strip()
     if not host or not _press_reachable(host, port):
-        return "error", "âœ— Press not reachable"
+        return "error", "✗ Press not reachable"
     if not (user == PAIRED_PRESS_USER and key_path and os.path.isfile(key_path)
             and os.path.isfile(PAIRED_KNOWN_HOSTS)):
         return "warn", "Press found, this PC is not paired"
     try:
         test_press_connection(host, user, port, DEFAULT_PRESS_DIR, key_path, runner=runner)
-        return "ok", "âœ“ Connected (paired)"
+        return "ok", "✓ Connected (paired)"
     except Exception as e:
         msg = str(e)
         if "HOST IDENTIFICATION HAS CHANGED" in msg or "Host key verification failed" in msg:
-            return "error", "âœ— Press was reinstalled: pair again"
+            return "error", "✗ Press was reinstalled: pair again"
         if "Permission denied" in msg:
-            return "error", "âœ— Press no longer knows this PC: pair again"
-        return "error", "âœ— " + (msg.splitlines() or ["Connection failed"])[0]
+            return "error", "✗ Press no longer knows this PC: pair again"
+        return "error", "✗ " + (msg.splitlines() or ["Connection failed"])[0]
 
 
 def _local_ipv4_networks():
@@ -10782,7 +10782,7 @@ def _refresh_target_summary(inputs):
         folder = inputs.itemById("pressDir").value.strip()
         validate_press_target(host, user, folder, port)
         port_part = "" if int(port) == 22 else f":{port}"
-        summary.formattedText = _status_html(f"â†’ {user}@{host}{port_part}  {folder}", "info")
+        summary.formattedText = _status_html(f"→ {user}@{host}{port_part}  {folder}", "info")
     except Exception as e:
         summary.formattedText = _status_html(str(e), "error")
 
@@ -10831,7 +10831,7 @@ def _render_result_html(summary):
             + "".join(f'<div class="ln">{esc(line)}</div>' for line in block.get("lines", []))
             + why_html + "</div>")
     headline_kind = esc(summary.get("kind", "ok"))
-    badge = "âœ“" if headline_kind == "ok" else "!"
+    badge = "✓" if headline_kind == "ok" else "!"
     title = esc(summary.get("title", "Export finished"))
     subtitle = esc(summary.get("subtitle", ""))
     elapsed = summary.get("elapsedS")
@@ -11125,11 +11125,11 @@ class BendCNCExportInputChangedHandler(adsk.core.InputChangedEventHandler):
                     save_settings(settings)
                     _press_inputs_visible(inputs, inputs.itemById("destination").selectedItem.name)
                     status.formattedText = _status_html(
-                        f"âœ“ Paired with {paired['remoteHostname'] or paired['pressHost']} (upload + tooling/material read)", "ok")
+                        f"✓ Paired with {paired['remoteHostname'] or paired['pressHost']} (upload + tooling/material read)", "ok")
                 except Exception as e:
                     if auto:
                         changed.value = False
-                    status.formattedText = _status_html(f"âœ— {(str(e).splitlines() or ['error'])[0]}", "error")
+                    status.formattedText = _status_html(f"✗ {(str(e).splitlines() or ['error'])[0]}", "error")
             elif changed.id == "testConnection":
                 status = inputs.itemById("pressStatus")
                 status.formattedText = _status_html("Testing...")
@@ -11140,12 +11140,12 @@ class BendCNCExportInputChangedHandler(adsk.core.InputChangedEventHandler):
                                                  opts["pressDir"], opts["pressKey"])
                     if info["dirWritable"]:
                         status.formattedText = _status_html(
-                            f"âœ“ Connected to {info['remoteHostname'] or opts['pressHost']}, import folder writable", "ok")
+                            f"✓ Connected to {info['remoteHostname'] or opts['pressHost']}, import folder writable", "ok")
                     else:
                         status.formattedText = _status_html(
                             f"Connected to {info['remoteHostname'] or opts['pressHost']}; folder will be created", "warn")
                 except Exception as e:
-                    status.formattedText = _status_html(f"âœ— {(str(e).splitlines() or ['error'])[0]}", "error")
+                    status.formattedText = _status_html(f"✗ {(str(e).splitlines() or ['error'])[0]}", "error")
         except Exception:
             if _ui:
                 _ui.messageBox(f"BendCNC dialog error:\n{traceback.format_exc()}")
@@ -11249,7 +11249,7 @@ class BendCNCExportCommandExecuteHandler(adsk.core.CommandEventHandler):
                     with _timed("STEP export"):
                         step_bytes = _export_step_bytes(body, file_stem)
                     model = embed_step(bend_data, step_bytes, f"{file_stem}.step", source="body")
-                    step_note = {"kind": "ok", "row": ("STEP", f"Embedded Â· {model['sizeBytes'] / 1024:.1f} KB")}
+                    step_note = {"kind": "ok", "row": ("STEP", f"Embedded · {model['sizeBytes'] / 1024:.1f} KB")}
                 except Exception as e:
                     step_note = {"kind": "warn", "title": "STEP not embedded",
                                  "lines": [str(e).splitlines()[0] if str(e) else "unknown error"]}
@@ -11316,7 +11316,7 @@ class BendCNCExportCommandExecuteHandler(adsk.core.CommandEventHandler):
                     plan_note = {"kind": "ok" if planned["verified"] and not die_warn else "warn",
                                  "title": "3D sequence verified" if planned["verified"]
                                  else "3D sequence NOT verified",
-                                 "lines": [f"{planned['strokes']} strokes Â· {plan_s:.1f} s Â· tooling: {tooling}"]
+                                 "lines": [f"{planned['strokes']} strokes · {plan_s:.1f} s · tooling: {tooling}"]
                                  + ([] if failure else planned.get("shapeNotes", []))
                                  + [l for l in planned.get("dieNotes", []) if not l.startswith("TIP: ")]
                                  + (["Planner: " + _unfold_engine_label(settings)] if DEV_MODE or settings.get("debugMode") else []),
@@ -11409,13 +11409,13 @@ class BendCNCExportCommandExecuteHandler(adsk.core.CommandEventHandler):
                 "elapsedS": total_s,
                 "rows": [r for r in [
                     ("Part", bend_data["part"]["name"]),
-                    ("Material", f"{mat} Â· {thick} in"),
+                    ("Material", f"{mat} · {thick} in"),
                     ("Bends", n_bends),
-                    ("Flat size", f"{bend_data['flatPattern']['width_in']} Ã— {bend_data['flatPattern']['length_in']} in"),
+                    ("Flat size", f"{bend_data['flatPattern']['width_in']} × {bend_data['flatPattern']['length_in']} in"),
                     ("Thickness via", bend_data["material"].get("thickness_detect", "?")),
                     ("Bend method", bend_data["flatPattern"].get("bend_method", "?")),
                     ("File", f"{size / 1024:.1f} KB compressed ({json_size / 1024:.1f} KB uncompressed)"
-                             f" Â· SHA-256 {digest[:12]}"),
+                             f" · SHA-256 {digest[:12]}"),
                     ("Exporter", f"{ADDIN_VERSION} ({GENERATOR_REVISION})"),
                 ] + extra_rows if r[0] not in hidden],
                 "blocks": blocks,
