@@ -10703,8 +10703,9 @@ def discover_presses(timeout=0.5, prefixes=None, probe=None):
             with socket.create_connection((ip, PAIRING_PORT), timeout=timeout) as s:
                 s.settimeout(timeout * 2)
                 s.sendall(b"GET /v1/info HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
-                head = s.recv(512)
-            return head.startswith(b"HTTP/1.1 ")
+                head = s.recv(1024)
+            # Only presses with auto-pair support (app >= 1.0.50) answer 200.
+            return head.startswith(b"HTTP/1.1 200") and b"BendCNC" in head
         except OSError:
             return False
 
@@ -10719,10 +10720,31 @@ def auto_pair_with_press(label=None, discover=None, pair=None):
     """Pair without operator approval, only when exactly one press is on the network."""
     found = (discover or discover_presses)()
     if not found:
-        raise Exception("No press found on the network.")
+        raise Exception("No press with auto-pair found (needs press app 1.0.50+). Use 'Pair with press'.")
     if len(found) > 1:
         raise Exception(f"{len(found)} presses found ({', '.join(found)}); use 'Pair with press'.")
     return (pair or pair_with_press)(found[0], label=label, auto=True)
+
+
+def _run_keeping_ui_alive(fn):
+    """Run slow network work off the Fusion UI thread, pumping events meanwhile."""
+    import threading
+    box = {}
+
+    def work():
+        try:
+            box["result"] = fn()
+        except Exception as e:
+            box["error"] = e
+
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    while t.is_alive():
+        adsk.doEvents()
+        t.join(0.05)
+    if "error" in box:
+        raise box["error"]
+    return box["result"]
 
 
 def _transfer_error_lines(e):
@@ -11111,7 +11133,8 @@ class BendCNCExportInputChangedHandler(adsk.core.InputChangedEventHandler):
                                                     else "Waiting for approval on the press screen (60 s)...")
                 adsk.doEvents()
                 try:
-                    paired = auto_pair_with_press() if auto else pair_with_press(inputs.itemById("pressHost").value)
+                    host = inputs.itemById("pressHost").value
+                    paired = _run_keeping_ui_alive(auto_pair_with_press if auto else (lambda: pair_with_press(host)))
                     if auto:
                         inputs.itemById("pressHost").value = paired["pressHost"]
                         changed.value = False
