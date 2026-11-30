@@ -8011,6 +8011,19 @@ def press_side_tolerance_mm(text):
     return min(value, SIDE_TOLERANCE_MAX_MM)
 
 
+def press_upper_finger_min_flange_mm(text):
+    """Press Settings > Backgauge "Distance for Upper Finger" in mm (0 = always lower finger).
+
+    Same clamp as the HMI (0..40 in) and UnfoldSequencePlanner.cpp."""
+    try:
+        value = float(json.loads(text).get("upperFingerMinFlangeIn"))
+    except Exception:
+        return 0.0
+    if value != value or value <= 0:
+        return 0.0
+    return min(value, 40.0) * 25.4
+
+
 _SIDE_TOLERANCE_CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "press-local-settings.cache.json")
 
 
@@ -8770,8 +8783,11 @@ def plan_bend_sequence(bend_data, settings, runner=None, keep_artifacts=None, pr
         if settings.get("allowFlangeFallback") is True:
             plan_opts["toolingSelection"]["allowFlangeFallback"] = True
         request_key = plan_opts.pop("_planRequestKey")
-        plan_opts["maxUnsupportedEndMm"] = press_side_tolerance_mm(
-            press_local_settings_text(press_data.get("local-settings.json")))
+        local_settings = press_local_settings_text(press_data.get("local-settings.json"))
+        plan_opts["maxUnsupportedEndMm"] = press_side_tolerance_mm(local_settings)
+        upper_mm = press_upper_finger_min_flange_mm(local_settings)
+        if upper_mm > 0:
+            plan_opts["backgauge"]["upperFingerMinFlangeMm"] = upper_mm
         # Optional overrides (settings.json): planAdvancedBudgetS, planTimeoutS. Defaults unchanged.
         run_timeout = PLAN_RUN_TIMEOUT_S
         try:

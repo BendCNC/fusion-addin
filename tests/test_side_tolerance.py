@@ -11,6 +11,12 @@ class SideToleranceTests(unittest.TestCase):
         self.assertAlmostEqual(BendCNC.press_side_tolerance_mm('{}'), 13.97)
         self.assertAlmostEqual(BendCNC.press_side_tolerance_mm('{"punchCoverageSideToleranceIn": -1}'), 13.97)
 
+    def test_reads_press_upper_finger_distance(self):
+        self.assertAlmostEqual(BendCNC.press_upper_finger_min_flange_mm('{"upperFingerMinFlangeIn": 2}'), 50.8)
+        self.assertAlmostEqual(BendCNC.press_upper_finger_min_flange_mm('{"upperFingerMinFlangeIn": 99}'), 1016.0)
+        self.assertEqual(BendCNC.press_upper_finger_min_flange_mm('{}'), 0.0)
+        self.assertEqual(BendCNC.press_upper_finger_min_flange_mm(None), 0.0)
+
     def test_warns_only_above_half_inch(self):
         plan = {"stages": [
             {"bendId": "1", "toolSupport": {"byKind": {"punch": {"leftMm": 12.7, "rightMm": 0}}}},
