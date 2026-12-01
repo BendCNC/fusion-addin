@@ -1,18 +1,42 @@
 # BendCNC Fusion add-in
 
 An add-in for **Autodesk Fusion** that exports sheet-metal parts as BendCNC bend programs
-(`.bend`) for the [BendCNC](https://github.com/BendCNC/BendCNC) press-brake HMI.
+(`.bend`) for the [BendCNC](https://github.com/BendCNC/BendCNC) press-brake HMI. It reads the
+folded and flat geometry of a sheet-metal body, optionally plans the bend sequence, and either
+sends the program straight to the press over the network or saves it as a file. Supported on
+**Windows** and **macOS** (Fusion's Python 3 runtime).
 
-From a sheet-metal body, it:
+## Part of the BendCNC ecosystem
+
+| Repository | Role |
+|---|---|
+| [BendCNC](https://github.com/BendCNC/BendCNC) | Qt/QML press-brake HMI that imports `.bend` files |
+| [machine-firmware](https://github.com/BendCNC/machine-firmware) | Press controller firmware |
+| [sequence-planner](https://github.com/BendCNC/sequence-planner) | Bend-sequence planner, optionally bundled in release packages |
+| **[fusion-addin](https://github.com/BendCNC/fusion-addin)** (this repo) | Autodesk Fusion add-in |
+
+## Table of contents
+
+- [Features](#features)
+- [Install](#install-from-source)
+- [Usage](#usage)
+- [Repository layout](#repository-layout)
+- [Building a release package](#building-a-release-package)
+- [Tests](#tests)
+- [Versioning](#versioning)
+- [Troubleshooting / FAQ](#troubleshooting--faq)
+- [Contributing](#contributing)
+- [License](#license)
+
+---
+
+## Features
 
 - detects the thickness, material, bends, bend lines, angles, inner radii and flange lengths,
 - reads the folded and flat geometry, so the HMI can show the part in 3D at every bend,
 - can plan the bend sequence, orientation and back-gauge positions (needs the optional planner),
-- sends the program straight to the press over the network, or saves it as a file.
-
-Supported on **Windows** and **macOS** (Fusion's Python 3 runtime).
-
----
+- sends the program straight to the press over the network, or saves it as a file,
+- material names, densities and K-factors come from `materials_db.json`.
 
 ## Install (from source)
 
@@ -75,11 +99,14 @@ dependencies (e.g. `shapely`) into it.
 
 ### macOS bundle
 
-`tools/package_mac.py` builds `dist/BendCNC-<version>-mac.zip` (Apple Silicon + Intel). You can run it from Windows:
+`tools/package_mac.py` builds `dist/BendCNC-<version>-mac.zip` (Apple Silicon + Intel). You can run
+it from Windows:
 
 ```sh
 UNFOLD_DIR=/path/to/sequence-planner python tools/package_mac.py
 ```
+
+Use `tools/verify_bundle.py` to check a built bundle.
 
 Without the planner you can still install the add-in from source (see above). Export works, but
 it doesn't plan the sequence automatically. The HMI can plan it instead.
@@ -96,10 +123,25 @@ python -m unittest discover tests -v
 
 Some tests need the planner and are skipped when it isn't available.
 
-## Related projects
+## Versioning
 
-- [BendCNC](https://github.com/BendCNC/BendCNC) — Qt/QML press-brake HMI that imports `.bend` files
-- [machine-firmware](https://github.com/BendCNC/machine-firmware) — press controller firmware
+BendCNC releases use calendar versions **`YY.MM.DD.N`**: `26.11.30.1` is the first release
+published on 2026-11-30, and `N` increments for each additional release published the same day.
+Releases before this scheme used `1.0.x`. The add-in's own package version is the `version` field
+of `BendCNC.manifest`, which also names the release zip.
+
+## Troubleshooting / FAQ
+
+- **BendCNC does not appear in Scripts and Add-Ins** — the folder must be named `BendCNC` and
+  contain `BendCNC.py` and `BendCNC.manifest`.
+- **No automatic sequence** — the planner is not available; install a release package that
+  bundles it, or let the HMI plan the sequence on import.
+- **Sending to the press fails** — check that the PC can reach the press by host name
+  (`bendcnc.local`) or use its IP address; otherwise save a `.bend` file and copy it.
+
+## Contributing
+
+Issues and pull requests are welcome. Please run the unit tests before submitting.
 
 ## License
 
