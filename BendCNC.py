@@ -9487,6 +9487,13 @@ def plan_bend_sequence(bend_data, settings, runner=None, keep_artifacts=None, pr
                 failure["lines"] = list(failure.get("lines") or []) + _preview_failure_lines(
                     runner, node, unfold_dir, planned_model, plan_path, catalog, plan, work)
         shape_notes = rule_lines + _shape_notes(shape)
+        # Planner design warnings (e.g. bend zones touching at a corner without relief).
+        design_warnings = ["Warning: " + str(w.get("message")) for w in
+                           ((plan.get("diagnostics") or {}).get("warnings") or [])
+                           if isinstance(w, dict) and w.get("message")]
+        shape_notes = design_warnings + shape_notes
+        if failure and design_warnings:
+            failure["lines"] = design_warnings + list(failure.get("lines") or [])
         envelope = plan.get("machineCollisionGeometry")
         if verified and envelope:
             missing = [label for field, label in (("ramSections", "ram"), ("lowerBedSections", "lower bed"))
