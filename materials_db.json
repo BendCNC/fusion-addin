@@ -1,0 +1,100 @@
+{
+  "materials": {
+    "Steel, Mild": {
+      "tensile_psi": 58000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.44,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Steel, Carbon": {
+      "tensile_psi": 65000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.44,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Steel, AISI 1020": {
+      "tensile_psi": 55000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.44,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Steel, AISI 1045": {
+      "tensile_psi": 81000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.45,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Stainless Steel, 304": {
+      "tensile_psi": 73000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.45,
+      "insideRadiusRuleOfThumb": 0.20
+    },
+    "Stainless Steel, 316": {
+      "tensile_psi": 75000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.45,
+      "insideRadiusRuleOfThumb": 0.20
+    },
+    "Stainless Steel, 430": {
+      "tensile_psi": 65000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.45,
+      "insideRadiusRuleOfThumb": 0.18
+    },
+    "Aluminum, 5052": {
+      "tensile_psi": 33000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.40,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Aluminum, 6061": {
+      "tensile_psi": 45000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.42,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Aluminum, 3003": {
+      "tensile_psi": 22000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.38,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Copper": {
+      "tensile_psi": 32000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.35,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Brass": {
+      "tensile_psi": 47000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.42,
+      "insideRadiusRuleOfThumb": 0.16
+    },
+    "Galvanized Steel": {
+      "tensile_psi": 52000,
+      "springBack_deg": 0.0,
+      "kFactor": 0.44,
+      "insideRadiusRuleOfThumb": 0.16
+    }
+  },
+  "_fuzzy_aliases": {
+    "Steel": "Steel, Mild",
+    "Mild Steel": "Steel, Mild",
+    "Carbon Steel": "Steel, Carbon",
+    "1020": "Steel, AISI 1020",
+    "1045": "Steel, AISI 1045",
+    "304": "Stainless Steel, 304",
+    "SS304": "Stainless Steel, 304",
+    "316": "Stainless Steel, 316",
+    "SS316": "Stainless Steel, 316",
+    "430": "Stainless Steel, 430",
+    "5052": "Aluminum, 5052",
+    "6061": "Aluminum, 6061",
+    "3003": "Aluminum, 3003",
+    "Al5052": "Aluminum, 5052",
+    "Al6061": "Aluminum, 6061",
+    "Al3003": "Aluminum, 3003"
+  }
+}
