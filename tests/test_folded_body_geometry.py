@@ -95,6 +95,49 @@ class FoldedBodyGeometryTest(unittest.TestCase):
         self.assertEqual((bends[0]["angle_deg"], bends[0]["direction"]), (135.0, "DOWN"))
 
 
+class MeasuredRadiusTest(unittest.TestCase):
+    def test_relief_cylinder_does_not_take_the_outer_skin(self):
+        _, faces, nb = two_panel_part(90.0, "UP")
+        # Coaxial relief cylinder smaller than the real inner skin, within the loose tolerance.
+        faces["relief"] = dict(faces["cyl_in"], radius=R - 0.01, axialMax=0.2)
+        nb["relief"] = list(nb["cyl_in"])
+        spans = EXPORTER._folded_bend_spans(faces, nb, T)
+        self.assertEqual([(s["inner"], s["outer"], s["thicknessMatched"]) for s in spans],
+                         [("cyl_in", "cyl_out", True)])
+
+    @staticmethod
+    def _graph(lengths):
+        return {"bendEdges": [
+            {"sourceBendId": str(i + 1), "parentPanelId": "ROOT", "childPanelId": "P%d" % i,
+             "signedSweepDegrees": 90.0, "childSideSign": 1,
+             "hingeSegments": [[{"x_in": 0.0, "y_in": 0.0}, {"x_in": 0.0, "y_in": length}]]}
+            for i, length in enumerate(lengths)]}
+
+    @staticmethod
+    def _span(length, radius=R, matched=True):
+        return {"radius_in": radius, "length_in": length, "turn_deg": 90.0, "thicknessMatched": matched}
+
+    def test_radius_recovered_only_with_full_unambiguous_coverage(self):
+        recover = EXPORTER._measured_radii_without_panel_mapping
+        graph = self._graph([2.0, 3.0])
+        got = recover(graph, [self._span(3.0), self._span(2.0)])
+        self.assertEqual(set(got), {"1", "2"})
+        self.assertAlmostEqual(got["1"], R)
+        for spans in ([], [self._span(2.0)],
+                      [self._span(2.0), self._span(3.0, radius=0.06)],
+                      [self._span(2.0), self._span(3.0, matched=False)],
+                      [self._span(2.0), self._span(2.5)]):
+            self.assertEqual(recover(graph, spans), {})
+
+    def test_apply_keeps_reported_radius(self):
+        graph, faces, nb = two_panel_part(38.6, "UP")
+        geo = EXPORTER._folded_body_bend_geometry(graph, faces, nb, T, K)
+        bends = [{"id": 1, "angle_deg": 90.0, "direction": "DOWN", "radius_in": 0.1}]
+        EXPORTER._apply_folded_body_geometry(bends, geo)
+        self.assertAlmostEqual(bends[0]["radius_in"], R, places=4)
+        self.assertEqual((bends[0]["flatPatternRadius_in"], bends[0]["radiusSource"]), (0.1, "foldedCylinder"))
+
+
 ASSETS = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "bcbends")
 
 

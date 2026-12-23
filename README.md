@@ -33,6 +33,8 @@ sends the program straight to the press over the network or saves it as a file. 
 ## Features
 
 - detects the thickness, material, bends, bend lines, angles, inner radii and flange lengths,
+- measures the inner radius on the folded body when it can; the flat-pattern value is kept in
+  `flatPatternRadius_in` if it differs,
 - reads the folded and flat geometry, so the HMI can show the part in 3D at every bend,
 - can plan the bend sequence, orientation and back-gauge positions (needs the optional planner),
 - sends the program straight to the press over the network, or saves it as a file,

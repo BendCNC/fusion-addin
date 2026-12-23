@@ -6103,30 +6103,34 @@ def _folded_bend_spans(faces, neighbors, thickness_in):
                 arms[0 if da >= db else 1].append(n)
         cyls.append(dict(f, id=fid, turn_deg=turn, planes=arms[0] + arms[1], arms=arms))
     spans, used = [], set()
-    for c in sorted(cyls, key=lambda c: c["radius"]):
-        if c["id"] in used:
-            continue
-        best, overlap_best = None, 0.0
-        lo, hi = c["axialMin"], c["axialMax"]
-        for o in cyls:
-            if o["id"] in used or o["id"] == c["id"] or abs(o["radius"] - c["radius"] - t) > max(0.25 * t, 2 * tol):
+    # Reserve sheet-thickness pairs before the tolerance fallback. Short relief
+    # cylinders on the same axis can otherwise take the real outer skin.
+    for radial_tolerance in (tol, max(0.25 * t, 2 * tol)):
+        for c in sorted(cyls, key=lambda c: c["radius"]):
+            if c["id"] in used:
                 continue
-            off = _fb_axis_offset(c, o)
-            if off is None or off > tol or abs(o["turn_deg"] - c["turn_deg"]) > 1.0:
+            best, overlap_best = None, 0.0
+            lo, hi = c["axialMin"], c["axialMax"]
+            for o in cyls:
+                if o["id"] in used or o["id"] == c["id"] or abs(o["radius"] - c["radius"] - t) > radial_tolerance:
+                    continue
+                off = _fb_axis_offset(c, o)
+                if off is None or off > tol or abs(o["turn_deg"] - c["turn_deg"]) > 1.0:
+                    continue
+                olo, ohi = _fb_axial_range(c, o)
+                overlap = min(hi, ohi) - max(lo, olo)
+                if overlap > overlap_best:
+                    best, overlap_best = o, overlap
+            if best is None:
                 continue
-            olo, ohi = _fb_axial_range(c, o)
-            overlap = min(hi, ohi) - max(lo, olo)
-            if overlap > overlap_best:
-                best, overlap_best = o, overlap
-        if best is None:
-            continue
-        used.update((c["id"], best["id"]))
-        mid_t = (lo + hi) / 2.0
-        mid = tuple(c["origin"][k] + c["axis"][k] * mid_t for k in range(3))
-        spans.append({"inner": c["id"], "outer": best["id"], "radius_in": c["radius"],
-                      "turn_deg": c["turn_deg"], "length_in": hi - lo, "axis": c["axis"], "mid": mid,
-                      "innerPlanes": list(c["planes"]), "outerPlanes": list(best["planes"]),
-                      "innerArms": [list(x) for x in c["arms"]]})
+            used.update((c["id"], best["id"]))
+            mid_t = (lo + hi) / 2.0
+            mid = tuple(c["origin"][k] + c["axis"][k] * mid_t for k in range(3))
+            spans.append({"inner": c["id"], "outer": best["id"], "radius_in": c["radius"],
+                          "turn_deg": c["turn_deg"], "length_in": hi - lo, "axis": c["axis"], "mid": mid,
+                          "innerPlanes": list(c["planes"]), "outerPlanes": list(best["planes"]),
+                          "innerArms": [list(x) for x in c["arms"]],
+                          "thicknessMatched": abs(best["radius"] - c["radius"] - t) <= tol})
     return spans
 
 
@@ -6567,6 +6571,57 @@ def _direct_span_directions(spans, labels, top_label):
     return out
 
 
+def _measured_radii_without_panel_mapping(graph, spans):
+    """Recover radius alone when CAD merges coplanar panels, not bend directions.
+
+    Require complete coverage by physical axial spans, matching lengths and
+    turns, and one unambiguous radius. Never infer a mixed-radius assignment.
+    """
+    if not spans or any(not s.get("thicknessMatched") for s in spans):
+        return {}
+    radii = [s["radius_in"] for s in spans]
+    if max(radii) - min(radii) > 0.0004:
+        return {}
+    edges = graph.get("bendEdges") or []
+    physical = []
+    for edge in edges:
+        sid = str(edge["sourceBendId"])
+        sweep = float(edge.get("signedSweepDegrees") or 0.0)
+        # A reverse relation hanging from the same operation's moving panel
+        # models a stationary relief leaf, not an additional physical cylinder.
+        reverse_leaf = not any(e["parentPanelId"] == edge["childPanelId"] for e in edges) and any(
+            str(e["sourceBendId"]) == sid and e["childPanelId"] == edge["parentPanelId"]
+            and math.isclose(float(e.get("signedSweepDegrees") or 0), -sweep, abs_tol=0.1)
+            and e.get("childSideSign") == -int(edge.get("childSideSign") or 0)
+            for e in edges
+        )
+        if reverse_leaf:
+            continue
+        lengths = [math.hypot(float(b["x_in"]) - float(a["x_in"]), float(b["y_in"]) - float(a["y_in"]))
+                   for a, b in edge.get("hingeSegments") or []]
+        if not lengths or abs(sweep) < 0.5:
+            return {}
+        physical.extend((sid, length, abs(sweep)) for length in lengths)
+    if len(physical) != len(spans) or {s[0] for s in physical} != {str(e["sourceBendId"]) for e in edges}:
+        return {}
+    candidates = [[i for i, s in enumerate(spans)
+                   if abs(s["length_in"] - length) <= 0.004
+                   and abs(s["turn_deg"] - turn) <= 0.5] for _, length, turn in physical]
+    matched = {}
+    def match(row, visited):
+        for i in candidates[row]:
+            if i in visited:
+                continue
+            visited.add(i)
+            if i not in matched or match(matched[i], visited):
+                matched[i] = row
+                return True
+        return False
+    if not all(match(row, set()) for row in sorted(range(len(physical)), key=lambda j: len(candidates[j]))):
+        return {}
+    return {s[0]: sum(radii) / len(radii) for s in physical}
+
+
 def _folded_body_bend_geometry(graph, faces, neighbors, thickness_in, k_factor=0.44, anchor=None):
     """Angle, radius and side of every flat bend, read from the folded body.
 
@@ -6625,7 +6680,10 @@ def _folded_body_bend_geometry(graph, faces, neighbors, thickness_in, k_factor=0
                  for e in graph.get("bendEdges") or []]
     if not relations or len(fold_equiv) < len(flat_panels):
         diag["reason"] = "folded-graph-smaller-than-flat"
-        return {"bends": {}, "diag": diag}
+        radii = _measured_radii_without_panel_mapping(graph, spans)
+        if radii:
+            diag["validatedRadiusBends"] = sorted(radii)
+        return {"bends": {}, "radii": radii, "diag": diag}
     root = graph.get("rootPanelId") or relations[0][1]
     order, seen = [], {root}
     while len(order) < len(relations):
@@ -6834,7 +6892,11 @@ def _apply_folded_body_geometry(bends, geometry):
         if abs(float(b.get("angle_deg") or 0.0) - rec["angle_deg"]) > 0.05:
             b.setdefault("flatPatternAngle_deg", b.get("angle_deg"))
         b["angle_deg"] = rec["angle_deg"]
+        reported = b.get("radius_in")
+        if reported is not None and abs(reported - rec["radius_in"]) > 1e-4:
+            b.setdefault("flatPatternRadius_in", reported)
         b["radius_in"] = rec["radius_in"]
+        b["radiusSource"] = "foldedCylinder"
         b["angleSource"] = "foldedBody"
         if rec.get("directionMethod"):
             b["directionMethod"] = rec["directionMethod"]
@@ -7535,8 +7597,15 @@ def export_bend_data(design, options=None):
         result["flatPattern"]["foldedBodyGeometry"] = geometry["diag"]
         if geometry.get("warnings"):
             result.setdefault("exporterWarnings", []).extend(geometry["warnings"])
-        if geometry["bends"]:
+        if geometry["bends"] or geometry.get("radii"):
             _apply_folded_body_geometry(result["bends"], geometry)
+            for bend in result["bends"]:
+                measured = (geometry.get("radii") or {}).get(str(bend["id"]))
+                if measured is not None:
+                    if bend.get("radius_in") is not None and abs(bend["radius_in"] - measured) > 1e-4:
+                        bend.setdefault("flatPatternRadius_in", bend["radius_in"])
+                    bend["radius_in"] = measured
+                    bend["radiusSource"] = "foldedCylinder"
             result["sheetMetalGraph"] = _build_sheet_metal_graph(result, export_intersections)
     except Exception as exc:
         result["flatPattern"]["foldedBodyGeometry"] = {"reason": "error: %s" % exc}
